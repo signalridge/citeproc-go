@@ -22,10 +22,21 @@ import (
 )
 
 func main() {
-	dir := flag.String("dir", ".", "directory containing locales-*.xml files")
-	outName := flag.String("out", "locales.tar.gz", "output archive filename inside -dir")
-	check := flag.Bool("check", false, "verify existing archive matches generated tar contents without modifying it")
-	flag.Parse()
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		fmt.Fprintf(os.Stderr, "genlocales: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("genlocales", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dir := fs.String("dir", ".", "directory containing locales-*.xml files")
+	outName := fs.String("out", "locales.tar.gz", "output archive filename inside -dir")
+	check := fs.Bool("check", false, "verify existing archive matches generated tar contents without modifying it")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
 
 	outPath := filepath.Join(*dir, *outName)
 	if *check {
@@ -33,36 +44,26 @@ func main() {
 		if err != nil {
 			// When raw locales-*.xml files are not kept alongside locales.tar.gz,
 			// validate the committed archive's structure and determinism directly.
-			if err := verifyStandaloneArchive(outPath); err != nil {
-				fmt.Fprintf(os.Stderr, "genlocales: %v\n", err)
-				os.Exit(1)
-			}
-			return
+			return verifyStandaloneArchive(outPath)
 		}
-		if err := checkArchive(outPath, tarBytes); err != nil {
-			fmt.Fprintf(os.Stderr, "genlocales: %v\n", err)
-			os.Exit(1)
-		}
-		return
+		return checkArchive(outPath, tarBytes)
 	}
 
 	tarBytes, count, rawTotal, err := buildTar(*dir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "genlocales: %v\n", err)
-		os.Exit(1)
+		return err
 	}
 
 	archive, err := compressTar(tarBytes)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "genlocales: %v\n", err)
-		os.Exit(1)
+		return err
 	}
 	if err := os.WriteFile(outPath, archive, 0o644); err != nil {
-		fmt.Fprintf(os.Stderr, "genlocales: write %s: %v\n", outPath, err)
-		os.Exit(1)
+		return fmt.Errorf("write %s: %w", outPath, err)
 	}
-	fmt.Printf("wrote %s (%d locales: %d bytes raw -> %d bytes gzip-tar, %.1f%% reduction)\n",
+	fmt.Fprintf(stdout, "wrote %s (%d locales: %d bytes raw -> %d bytes gzip-tar, %.1f%% reduction)\n",
 		outPath, count, rawTotal, len(archive), 100.0*(1.0-float64(len(archive))/float64(rawTotal)))
+	return nil
 }
 
 func verifyStandaloneArchive(path string) error {

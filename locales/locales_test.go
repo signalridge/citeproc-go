@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/signalridge/citeproc-go/csl"
 	"github.com/signalridge/citeproc-go/locales"
 )
 
@@ -41,11 +43,68 @@ func TestLazyLoadAndCache(t *testing.T) {
 		t.Errorf("unexpected zh-CN locale: lang=%q translators=%v", zh.Lang, zh.Info.Translators)
 	}
 
-	if _, err := locales.Load("xx-MISSING"); err == nil {
-		t.Errorf("expected error for missing locale")
+	for _, tc := range []struct {
+		name string
+		lang string
+	}{
+		{name: "missing locale", lang: "xx-MISSING"},
+		{name: "empty locale", lang: ""},
+		{name: "forward slash traversal", lang: "../etc/passwd"},
+		{name: "backslash traversal", lang: `en\US`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := locales.Load(tc.lang)
+			if !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("Load(%q) err = %v, want fs.ErrNotExist", tc.lang, err)
+			}
+		})
 	}
-	if _, err := locales.Load("../etc/passwd"); err == nil {
-		t.Errorf("expected error for path traversal locale name")
+}
+
+func TestAllCachesAllLocales(t *testing.T) {
+	all1, err := locales.All()
+	if err != nil {
+		t.Fatalf("locales.All(): %v", err)
+	}
+	if len(all1) != 63 {
+		t.Fatalf("len(All()) = %d, want 63", len(all1))
+	}
+	all2, err := locales.All()
+	if err != nil {
+		t.Fatalf("second locales.All(): %v", err)
+	}
+	if len(all2) != len(all1) || all1[0] != all2[0] {
+		t.Errorf("expected cached slice/pointers from second All() call")
+	}
+
+	byLang := make(map[string]*csl.Locale, len(all1))
+	for _, loc := range all1 {
+		if loc.Lang == "" {
+			t.Errorf("locale in All() has empty Lang")
+		}
+		byLang[loc.Lang] = loc
+	}
+
+	// Verify All() includes every tag from List() and Load() returns matching locale data.
+	tags, err := locales.List()
+	if err != nil {
+		t.Fatalf("List(): %v", err)
+	}
+	for _, tag := range tags {
+		fromAll, ok := byLang[tag]
+		if !ok {
+			t.Errorf("List() tag %q missing from All()", tag)
+			continue
+		}
+		fromLoad, err := locales.Load(tag)
+		if err != nil {
+			t.Errorf("Load(%q) after All() failed: %v", tag, err)
+			continue
+		}
+		if fromLoad.Lang != fromAll.Lang || len(fromLoad.Terms) != len(fromAll.Terms) {
+			t.Errorf("Load(%q) = (lang=%q terms=%d), want (lang=%q terms=%d)",
+				tag, fromLoad.Lang, len(fromLoad.Terms), fromAll.Lang, len(fromAll.Terms))
+		}
 	}
 }
 
