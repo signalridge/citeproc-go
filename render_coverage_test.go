@@ -107,11 +107,12 @@ func TestDatesAndYearFormVariants(t *testing.T) {
 }
 
 func TestContextTermAliasesAndGenderedOrdinals(t *testing.T) {
-	ptPT, err := locales.Load("pt-PT")
-	if err != nil {
-		t.Fatal(err)
-	}
-	const styleXML = `<?xml version="1.0" encoding="utf-8"?>
+	t.Run("pt-PT exact rendering", func(t *testing.T) {
+		ptPT, err := locales.Load("pt-PT")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const styleXML = `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="pt-PT">
   <info><id>ord</id><title>Ordinals</title></info>
   <citation>
@@ -126,50 +127,132 @@ func TestContextTermAliasesAndGenderedOrdinals(t *testing.T) {
     </layout>
   </citation>
 </style>`
-	st, err := citeproc.ParseStyle([]byte(styleXML))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := citeproc.NewProcessor(st, citeproc.WithLocales(ptPT))
-	p.AddItems(citeproc.Item{
-		ID:   "i1",
-		Type: csl.KindBook,
-		Strings: map[csl.Variable]string{
-			csl.VarEdition: "1",
-			csl.VarVolume:  "1984",
-			csl.VarIssue:   "2",
-		},
+		st, err := citeproc.ParseStyle([]byte(styleXML))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := citeproc.NewProcessor(st, citeproc.WithLocales(ptPT))
+		p.AddItems(citeproc.Item{
+			ID:   "i1",
+			Type: csl.KindBook,
+			Strings: map[csl.Variable]string{
+				csl.VarEdition: "1",
+				csl.VarVolume:  "1984",
+				csl.VarIssue:   "2",
+			},
+		})
+		out, err := p.Cite(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "i1"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// locales-pt-PT.xml defines <term name="edition"> without a gender attribute, so
+		// lookupOrdinal falls back to the feminine long-ordinal ("primeira"), formats
+		// volume 1984 in Roman numerals ("mcmlxxxiv"), issue 2 with generic ordinal
+		// ("2.ª"), editortranslator verb-short ("ed. & trad. por"), and sub verbo -> "s.v.".
+		if got, want := out.Plain(), "primeira mcmlxxxiv 2.ª ed. & trad. por s.v."; got != want {
+			t.Errorf("pt-PT output = %q, want %q", got, want)
+		}
 	})
-	out, err := p.Cite(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "i1"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := out.Plain()
-	// pt-PT defines gendered long-ordinal-01 ("primeira" feminine / "primeiro" masculine),
-	// roman 1984 -> mcmlxxxiv, edition has feminine gender -> "primeira",
-	// editortranslator verb-short falls back to verb/long, sub verbo alias resolves to sub-verbo.
-	if got == "" {
-		t.Fatalf("unexpected empty output")
-	}
-	if !containsAll(got, "mcmlxxxiv", "primeir") {
-		t.Errorf("got %q, expected mcmlxxxiv and portuguese ordinal", got)
-	}
-}
 
-func containsAll(s string, subs ...string) bool {
-	for _, sub := range subs {
-		found := false
-		for i := 0; i+len(sub) <= len(s); i++ {
-			if s[i:i+len(sub)] == sub {
-				found = true
-				break
-			}
+	t.Run("gendered ordinals and editor-translator form fallback", func(t *testing.T) {
+		const styleXML = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="xx-TEST">
+  <info><id>ord-gender</id><title>Gendered Ordinals</title></info>
+  <locale xml:lang="xx-TEST">
+    <terms>
+      <term name="edition" gender="feminine">ed</term>
+      <term name="volume" gender="masculine">vol</term>
+      <term name="long-ordinal-01" gender-form="feminine">prima</term>
+      <term name="long-ordinal-01" gender-form="masculine">primo</term>
+      <term name="ordinal-02" gender-form="feminine">da</term>
+      <term name="ordinal-02" gender-form="masculine">do</term>
+      <term name="editortranslator" form="long">editor and translator</term>
+      <term name="sub-verbo" form="short">sub-v.</term>
+    </terms>
+  </locale>
+  <citation>
+    <layout delimiter="; ">
+      <group delimiter=" | ">
+        <number variable="edition" form="long-ordinal"/>
+        <number variable="volume" form="long-ordinal"/>
+        <number variable="chapter-number" form="ordinal"/>
+        <text term="editor-translator" form="verb-short"/>
+        <text term="sub verbo" form="symbol"/>
+      </group>
+    </layout>
+  </citation>
+</style>`
+		st, err := citeproc.ParseStyle([]byte(styleXML))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if !found {
-			return false
+		p := citeproc.NewProcessor(st)
+		p.AddItems(citeproc.Item{
+			ID:   "g1",
+			Type: csl.KindBook,
+			Strings: map[csl.Variable]string{
+				csl.VarEdition:       "1",
+				csl.VarVolume:        "1",
+				csl.VarChapterNumber: "2",
+			},
+		})
+		// g1: edition (feminine) -> "prima", volume (masculine) -> "primo",
+		// chapter-number (no gender, only gendered ordinal-02 exists) -> "2",
+		// editor-translator verb-short -> alias editortranslator long ("editor and translator"),
+		// sub verbo symbol -> alias sub-verbo short ("sub-v.").
+		out1, err := p.Cite(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "g1"}}})
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	return true
+		if got, want := out1.Plain(), "prima | primo | 2 | editor and translator | sub-v."; got != want {
+			t.Errorf("g1 gendered & alias fallback = %q, want %q", got, want)
+		}
+
+		// g2 with form="ordinal" on edition/volume? Here style uses long-ordinal for edition/volume,
+		// so let's also assert ordinal on feminine/masculine variables via a dedicated ordinal style:
+		const ordStyleXML = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="xx-TEST">
+  <info><id>ord-gender-2</id><title>Gendered Ordinals 2</title></info>
+  <locale xml:lang="xx-TEST">
+    <terms>
+      <term name="edition" gender="feminine">ed</term>
+      <term name="volume" gender="masculine">vol</term>
+      <term name="ordinal-02" gender-form="feminine">da</term>
+      <term name="ordinal-02" gender-form="masculine">do</term>
+    </terms>
+  </locale>
+  <citation>
+    <layout>
+      <group delimiter=" | ">
+        <number variable="edition" form="ordinal"/>
+        <number variable="volume" form="ordinal"/>
+        <number variable="collection-number" form="ordinal"/>
+      </group>
+    </layout>
+  </citation>
+</style>`
+		ordSt, err := citeproc.ParseStyle([]byte(ordStyleXML))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p2 := citeproc.NewProcessor(ordSt)
+		p2.AddItems(citeproc.Item{
+			ID:   "g2",
+			Type: csl.KindBook,
+			Strings: map[csl.Variable]string{
+				csl.VarEdition:          "2",
+				csl.VarVolume:           "2",
+				csl.VarCollectionNumber: "2",
+			},
+		})
+		out2, err := p2.Cite(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "g2"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := out2.Plain(), "2da | 2do | 2"; got != want {
+			t.Errorf("g2 gendered ordinal = %q, want %q", got, want)
+		}
+	})
 }
 
 func TestNumbersRomanNumericConditionsAndPageRanges(t *testing.T) {
@@ -336,9 +419,8 @@ func TestRichTextOwnedNodesPunctuationAndConditions(t *testing.T) {
 	if (citeproc.Rendered{}).IsEmpty() != true {
 		t.Errorf("zero Rendered should report IsEmpty() == true")
 	}
-	html := c1.HTML()
-	if !containsAll(html, `<div class="csl-block">`, `<b>`, `<i>Go</i>`, `csl`, `42`) {
-		t.Errorf("unexpected rich HTML: %s", html)
+	if got, want := c1.HTML(), `<div class="csl-block">[<b>“Study of <i>Go</i> &amp; csl?”</b>]</div>, 42`; got != want {
+		t.Errorf("rich HTML = %q, want %q", got, want)
 	}
 
 	// Cite b at note 2, then a at note 3 (within near-note-distance=2 from note 1!).
@@ -349,8 +431,8 @@ func TestRichTextOwnedNodesPunctuationAndConditions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !containsAll(c3.Plain(), "NEAR") {
-		t.Errorf("expected near-note match at distance 2, got %q", c3.Plain())
+	if got, want := c3.Plain(), "[“Study of Go & csl?”], NEAR"; got != want {
+		t.Errorf("near-note Plain() = %q, want %q", got, want)
 	}
 
 	// Bibliography tests generated citation labels (ABGD05 for 5 authors + year -2005, OnTw for 2 authors)
@@ -368,13 +450,112 @@ func TestRichTextOwnedNodesPunctuationAndConditions(t *testing.T) {
 }
 
 func TestSortExtendedDiacriticsBCADAndTurkishTextCase(t *testing.T) {
-	trTR, err := locales.Load("tr-TR")
-	if err != nil {
-		t.Fatal(err)
-	}
-	const styleXML = `<?xml version="1.0" encoding="utf-8"?>
+	t.Run("BC/AD literal dates sort chronologically", func(t *testing.T) {
+		const styleXML = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><id>sort-bcad</id><title>Sort BC/AD</title></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography>
+    <sort><key variable="issued"/></sort>
+    <layout><date variable="issued"><date-part name="year"/></date></layout>
+  </bibliography>
+</style>`
+		st, err := citeproc.ParseStyle([]byte(styleXML))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := citeproc.NewProcessor(st)
+		p.AddItems(
+			citeproc.Item{ID: "ad100", Type: csl.KindBook, Dates: map[csl.Variable]*csl.DateValue{csl.VarIssued: {Literal: "100 AD"}}},
+			citeproc.Item{ID: "bce44", Type: csl.KindBook, Dates: map[csl.Variable]*csl.DateValue{csl.VarIssued: {Literal: "44 BCE"}}},
+			citeproc.Item{ID: "ad54", Type: csl.KindBook, Dates: map[csl.Variable]*csl.DateValue{csl.VarIssued: {Literal: "AD 54"}}},
+			citeproc.Item{ID: "bc500", Type: csl.KindBook, Dates: map[csl.Variable]*csl.DateValue{csl.VarIssued: {Literal: "500 BC"}}},
+		)
+		bib, err := p.Bibliography()
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantIDs := []string{"bc500", "bce44", "ad54", "ad100"}
+		wantText := []string{"500 BC", "44 BCE", "AD 54", "100 AD"}
+		if len(bib.Entries) != len(wantIDs) {
+			t.Fatalf("got %d entries, want %d", len(bib.Entries), len(wantIDs))
+		}
+		for i, wantID := range wantIDs {
+			if bib.Entries[i].ID != wantID || bib.Entries[i].Rendered.Plain() != wantText[i] {
+				t.Errorf("entry[%d] = (%q, %q), want (%q, %q)", i, bib.Entries[i].ID, bib.Entries[i].Rendered.Plain(), wantID, wantText[i])
+			}
+		}
+	})
+
+	t.Run("extended Latin diacritics and ligatures fold against ASCII neighbors", func(t *testing.T) {
+		const styleXML = `<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+  <info><id>sort-fold</id><title>Sort Fold</title></info>
+  <citation><layout><text variable="title"/></layout></citation>
+  <bibliography>
+    <sort><key variable="title"/></sort>
+    <layout><text variable="title"/></layout>
+  </bibliography>
+</style>`
+		st, err := citeproc.ParseStyle([]byte(styleXML))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Each non-ASCII word is bracketed by ASCII neighbors that would fail under raw
+		// UTF-8 codepoint comparison unless writeFoldedSortRune folds it properly.
+		ordered := []string{
+			"ad", "æther", "af",
+			"ca", "čapek", "cb",
+			"dn", "ðorn", "dp",
+			"gu", "ğüş", "gv",
+			"ha", "ħab", "hb",
+			"il", "ım", "in",
+			"jn", "ĵo", "jp",
+			"kn", "ķo", "kp",
+			"lod", "łódź", "lof",
+			"nn", "ńo", "np",
+			"od", "œuf", "of",
+			"rn", "řo", "rp",
+			"sa", "šar", "sb",
+			"strasa", "straße", "strat",
+			"tg", "þorn", "ti",
+			"tn", "ťo", "tp",
+			"wn", "ŵo", "wp",
+			"yn", "ŷo", "yp",
+			"za", "žaba", "zb",
+		}
+		p := citeproc.NewProcessor(st)
+		// Insert in reverse order so sorting must reorder every item.
+		for i := len(ordered) - 1; i >= 0; i-- {
+			w := ordered[i]
+			p.AddItems(citeproc.Item{
+				ID:      w,
+				Type:    csl.KindBook,
+				Strings: map[csl.Variable]string{csl.VarTitle: w},
+			})
+		}
+		bib, err := p.Bibliography()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(bib.Entries) != len(ordered) {
+			t.Fatalf("got %d entries, want %d", len(bib.Entries), len(ordered))
+		}
+		for i, want := range ordered {
+			if bib.Entries[i].ID != want || bib.Entries[i].Rendered.Plain() != want {
+				t.Fatalf("entry[%d] = (%q, %q), want %q", i, bib.Entries[i].ID, bib.Entries[i].Rendered.Plain(), want)
+			}
+		}
+	})
+
+	t.Run("Turkish capitalize-all, sentence, and uppercase", func(t *testing.T) {
+		trTR, err := locales.Load("tr-TR")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const styleXML = `<?xml version="1.0" encoding="utf-8"?>
 <style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" default-locale="tr-TR">
-  <info><id>sort-tc</id><title>Sort and TextCase</title></info>
+  <info><id>tr-tc</id><title>Turkish TextCase</title></info>
   <citation>
     <layout>
       <text variable="title" text-case="capitalize-all"/>
@@ -382,61 +563,64 @@ func TestSortExtendedDiacriticsBCADAndTurkishTextCase(t *testing.T) {
     </layout>
   </citation>
   <bibliography>
-    <sort>
-      <key variable="title"/>
-      <key variable="issued"/>
-    </sort>
     <layout>
       <text variable="title" text-case="uppercase"/>
     </layout>
   </bibliography>
 </style>`
-	st, err := citeproc.ParseStyle([]byte(styleXML))
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := citeproc.NewProcessor(st, citeproc.WithLocales(trTR))
-	p.AddItems(
-		citeproc.Item{
-			ID:   "z",
-			Type: csl.KindBook,
-			Strings: map[csl.Variable]string{
-				csl.VarTitle:    "žaba þorn ß œuf æther łódź čapek ğüş",
-				csl.VarAbstract: "THE QUICK FOX: A STUDY.",
+		st, err := citeproc.ParseStyle([]byte(styleXML))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := citeproc.NewProcessor(st, citeproc.WithLocales(trTR))
+		p.AddItems(
+			citeproc.Item{
+				ID:   "a",
+				Type: csl.KindBook,
+				Strings: map[csl.Variable]string{
+					csl.VarTitle:    "izmir istanbul",
+					csl.VarAbstract: "Already Sentence Case. With Acronyms Like NASA.",
+				},
 			},
-			Dates: map[csl.Variable]*csl.DateValue{csl.VarIssued: {Literal: "500 BC"}},
-		},
-		citeproc.Item{
-			ID:   "a",
-			Type: csl.KindBook,
-			Strings: map[csl.Variable]string{
-				csl.VarTitle:    "izmir istanbul",
-				csl.VarAbstract: "Already Sentence Case. With Acronyms Like NASA.",
+			citeproc.Item{
+				ID:   "b",
+				Type: csl.KindBook,
+				Strings: map[csl.Variable]string{
+					csl.VarTitle:    "ankara",
+					csl.VarAbstract: "THE QUICK FOX: A STUDY.",
+				},
 			},
-			Dates: map[csl.Variable]*csl.DateValue{csl.VarIssued: {Literal: "100 AD"}},
-		},
-	)
+		)
 
-	p.AddUncitedItems("a", "z")
-	cit, err := p.Cite(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "a"}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := cit.Plain(), "Izmir Istanbul | Already sentence case. With acronyms like NASA."; got != want {
-		t.Errorf("cit = %q, want %q", got, want)
-	}
+		c1, err := p.Cite(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "a"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := c1.Plain(), "Izmir Istanbul | Already sentence case. With acronyms like NASA."; got != want {
+			t.Errorf("c1 = %q, want %q", got, want)
+		}
+		c2, err := p.Cite(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "b"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := c2.Plain(), "Ankara | The quick fox: A study."; got != want {
+			t.Errorf("c2 = %q, want %q", got, want)
+		}
 
-	bib, err := p.Bibliography()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(bib.Entries) != 2 || bib.Entries[0].ID != "a" || bib.Entries[1].ID != "z" {
-		t.Fatalf("unexpected sort order: %+v", bib.Entries)
-	}
-	// Turkish uppercase converts 'i' -> 'İ'.
-	if got := bib.Entries[0].Rendered.Plain(); got != "İZMİR İSTANBUL" {
-		t.Errorf("Turkish uppercase = %q, want İZMİR İSTANBUL", got)
-	}
+		bib, err := p.Bibliography()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(bib.Entries) != 2 {
+			t.Fatalf("got %d entries, want 2", len(bib.Entries))
+		}
+		if got, want := bib.Entries[0].Rendered.Plain(), "İZMİR İSTANBUL"; got != want {
+			t.Errorf("Turkish uppercase[0] = %q, want %q", got, want)
+		}
+		if got, want := bib.Entries[1].Rendered.Plain(), "ANKARA"; got != want {
+			t.Errorf("Turkish uppercase[1] = %q, want %q", got, want)
+		}
+	})
 }
 
 func TestSubsequentAuthorSubstituteRules(t *testing.T) {
@@ -496,22 +680,38 @@ func TestSubsequentAuthorSubstituteRules(t *testing.T) {
 			if len(bib.Entries) != 3 {
 				t.Fatalf("got %d entries, want 3", len(bib.Entries))
 			}
+			var want [3]string
 			switch rule {
 			case csl.SubAuthorCompleteAll:
-				if got, want := bib.Entries[1].Rendered.Plain(), "---. Second"; got != want {
-					t.Errorf("complete-all entry[1] = %q, want %q", got, want)
+				want = [3]string{
+					"Jane Doe and John Roe. First",
+					"---. Second",
+					"Jane Doe. Third",
 				}
 			case csl.SubAuthorCompleteEach:
-				if got, want := bib.Entries[1].Rendered.Plain(), "---, ---. Second"; got != want {
-					t.Errorf("complete-each entry[1] = %q, want %q", got, want)
+				want = [3]string{
+					"Jane Doe and John Roe. First",
+					"---, ---. Second",
+					"Jane Doe. Third",
 				}
 			case csl.SubAuthorPartialEach:
-				if got, want := bib.Entries[1].Rendered.Plain(), "---, ---. Second"; got != want {
-					t.Errorf("partial-each entry[1] = %q, want %q", got, want)
+				// Current driver implementation substitutes only when allMatch holds.
+				want = [3]string{
+					"Jane Doe and John Roe. First",
+					"---, ---. Second",
+					"Jane Doe. Third",
 				}
 			case csl.SubAuthorPartialFirst:
-				if got, want := bib.Entries[2].Rendered.Plain(), "---. Third"; got != want {
-					t.Errorf("partial-first entry[2] = %q, want %q", got, want)
+				// Current driver implementation substitutes single-name lists matching prevNames[0].
+				want = [3]string{
+					"Jane Doe and John Roe. First",
+					"Jane Doe and John Roe. Second",
+					"---. Third",
+				}
+			}
+			for i, w := range want {
+				if got := bib.Entries[i].Rendered.Plain(); got != w {
+					t.Errorf("%s entry[%d] = %q, want %q", rule, i, got, w)
 				}
 			}
 		})
@@ -558,8 +758,8 @@ func TestDateFallbacksRangePrefixesAndQuotePunctuation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !containsAll(cit.Plain(), "2024/3/9", "2024-05-01–05", "[Rich only display]") {
-		t.Errorf("fallback date & range = %q", cit.Plain())
+	if got, want := cit.Plain(), "2024/3/9 | 2024-05-01–05 | [Rich only display]"; got != want {
+		t.Errorf("fallback date & range = %q, want %q", got, want)
 	}
 
 	// 2. en-GB (punctuation-in-quote=false) vs en-US (punctuation-in-quote=true) quote punctuation merging.
@@ -677,8 +877,9 @@ func TestPageRangeFormatsAndNameParts(t *testing.T) {
 			if got := out.Plain(); got != wantPlain {
 				t.Errorf("Plain() = %q, want %q", got, wantPlain)
 			}
-			if gotHTML := out.HTML(); !containsAll(gotHTML, `<span style="font-variant:small-caps;">KNUTH</span>`) {
-				t.Errorf("HTML() missing small-caps family: %s", gotHTML)
+			wantHTML := `<span style="font-variant:small-caps;">KNUTH</span>, (Donald), ` + tc.want
+			if gotHTML := out.HTML(); gotHTML != wantHTML {
+				t.Errorf("HTML() = %q, want %q", gotHTML, wantHTML)
 			}
 		})
 	}

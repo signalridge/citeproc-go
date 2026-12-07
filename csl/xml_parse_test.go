@@ -203,11 +203,45 @@ func TestParseStyleFullAttributesAndElements(t *testing.T) {
 
 	m := st.Macros["m"]
 	ch := m.Elements[0].(*csl.Choose)
-	if ch.If.Match != "any" || !*ch.If.Disambiguate || len(ch.If.Locator) != 1 || ch.If.Locator[0] != csl.LocatorSubVerbo {
+	if ch.If.Match != "any" || !*ch.If.Disambiguate || len(ch.If.Locator) != 1 || ch.If.Locator[0] != csl.LocatorSubVerbo ||
+		len(ch.If.IsNumeric) != 1 || ch.If.IsNumeric[0] != csl.VarVolume ||
+		len(ch.If.IsUncertainDate) != 1 || ch.If.IsUncertainDate[0] != csl.VarIssued ||
+		len(ch.If.Position) != 1 || ch.If.Position[0] != "near-note" ||
+		len(ch.If.Type) != 1 || ch.If.Type[0] != csl.KindBook ||
+		len(ch.If.Variable) != 1 || ch.If.Variable[0] != csl.VarTitle {
 		t.Errorf("unexpected ChooseBranch: %+v", ch.If)
 	}
+	if len(ch.ElseIf) != 1 || len(ch.Else) != 1 {
+		t.Fatalf("expected 1 ElseIf and 1 Else, got %d / %d", len(ch.ElseIf), len(ch.Else))
+	}
+	grp := ch.If.Elements[0].(*csl.Group)
+	if grp.Delimiter != ", " || grp.Display != csl.DisplayBlock || grp.Formatting.FontVariant != "small-caps" ||
+		grp.Formatting.FontWeight != "bold" || grp.Formatting.TextDecoration != "underline" ||
+		grp.Formatting.VerticalAlign != "sup" || grp.Affixes.Prefix != "[" || grp.Affixes.Suffix != "]" {
+		t.Errorf("unexpected Group: %+v", grp)
+	}
+	numEl := grp.Elements[0].(*csl.Number)
+	if numEl.Variable != csl.VarVolume || numEl.Form != "ordinal" || numEl.Display != csl.DisplayIndent || numEl.TextCase != csl.TextCaseUppercase {
+		t.Errorf("unexpected Number: %+v", numEl)
+	}
+	lblEl := grp.Elements[1].(*csl.Label)
+	if lblEl.Variable != csl.VarVolume || lblEl.Form != csl.TermFormShort || lblEl.Plural != "always" || !lblEl.StripPeriods || lblEl.TextCase != csl.TextCaseCapitalizeFirst {
+		t.Errorf("unexpected Label: %+v", lblEl)
+	}
+	dateEl := ch.ElseIf[0].Elements[0].(*csl.Date)
+	if dateEl.Variable != csl.VarIssued || dateEl.Form != "numeric" || dateEl.DateParts != "year-month" || dateEl.Display != csl.DisplayLeftMargin || dateEl.TextCase != csl.TextCaseSentence {
+		t.Errorf("unexpected Date: %+v", dateEl)
+	}
+	txtEl := ch.Else[0].(*csl.Text)
+	if txtEl.Value != "fallback" || !txtEl.Quotes || !txtEl.StripPeriods || txtEl.TextCase != csl.TextCaseCapitalizeAll || txtEl.Display != csl.DisplayRightInline {
+		t.Errorf("unexpected Text: %+v", txtEl)
+	}
 	ns := m.Elements[1].(*csl.Names)
-	if !ns.LabelBefore || len(ns.Name.Parts) != 1 || ns.Name.Parts[0].Name != "family" || ns.EtAl.Term != csl.TermAndOthers {
+	if !ns.LabelBefore || *ns.Delimiter != "; " || ns.Display != csl.DisplayBlock ||
+		len(ns.Name.Parts) != 1 || ns.Name.Parts[0].Name != "family" ||
+		ns.Name.Parts[0].TextCase != csl.TextCaseUppercase || ns.Name.Parts[0].Formatting.FontVariant != "small-caps" ||
+		ns.Name.Parts[0].Affixes.Prefix != "{" || ns.Name.Parts[0].Affixes.Suffix != "}" ||
+		ns.EtAl.Term != csl.TermAndOthers || ns.EtAl.Formatting.FontStyle != "italic" {
 		t.Errorf("unexpected Names: %+v", ns)
 	}
 	subNames := ns.Substitute.Elements[0].(*csl.Names)

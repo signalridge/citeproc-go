@@ -181,7 +181,7 @@ func TestProcessorCatalogUncitedAndErrorPaths(t *testing.T) {
 	p.AddUncitedItems("", "b", "b", "unknown")
 
 	co, err := p.CiteCluster(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "a"}}})
-	if err != nil || co.Rendered.Plain() != "(Book A)" || len(co.Items) != 1 || co.Items[0].Rendered.Plain() != "(Book A)" {
+	if err != nil || co.Rendered.Plain() != "(Book A)" || len(co.Items) != 1 || co.Items[0].ID != "a" || co.Items[0].Rendered.Plain() != "(Book A)" {
 		t.Fatalf("CiteCluster = (%+v, %v)", co, err)
 	}
 	if _, err := p.CiteCluster(citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "missing"}}}); !errors.Is(err, citeproc.ErrUnknownItem) {
@@ -189,26 +189,30 @@ func TestProcessorCatalogUncitedAndErrorPaths(t *testing.T) {
 	}
 
 	allCO, err := p.CitationClusters()
-	if err != nil || len(allCO) != 1 || allCO[0].Rendered.Plain() != "(Book A)" {
+	if err != nil || len(allCO) != 1 || allCO[0].Rendered.Plain() != "(Book A)" || len(allCO[0].Items) != 1 || allCO[0].Items[0].Rendered.Plain() != "(Book A)" {
 		t.Fatalf("CitationClusters = (%+v, %v)", allCO, err)
 	}
 
 	bib, err := p.Bibliography()
-	if err != nil || len(bib.Entries) != 2 {
-		t.Fatalf("Bibliography with uncited b = (%d entries, %v), want 2", len(bib.Entries), err)
+	if err != nil || len(bib.Entries) != 2 ||
+		bib.Entries[0].ID != "a" || bib.Entries[0].Rendered.Plain() != "Book A." ||
+		bib.Entries[1].ID != "b" || bib.Entries[1].Rendered.Plain() != "Book B." {
+		t.Fatalf("Bibliography with uncited b = (%+v, %v), want [a: Book A., b: Book B.]", bib.Entries, err)
 	}
 
 	// SetUncitedItems replaces uncited list; empty call clears it.
 	p.SetUncitedItems("", "c", "c")
 	bib, err = p.Bibliography()
-	if err != nil || len(bib.Entries) != 2 || bib.Entries[1].ID != "c" {
-		t.Fatalf("Bibliography after SetUncitedItems(c) = (%+v, %v)", bib.Entries, err)
+	if err != nil || len(bib.Entries) != 2 ||
+		bib.Entries[0].ID != "a" || bib.Entries[0].Rendered.Plain() != "Book A." ||
+		bib.Entries[1].ID != "c" || bib.Entries[1].Rendered.Plain() != "Book C." {
+		t.Fatalf("Bibliography after SetUncitedItems(c) = (%+v, %v), want [a: Book A., c: Book C.]", bib.Entries, err)
 	}
 	p.SetUncitedItems()
 	p.RemoveItems("c")
 	bib, err = p.Bibliography()
-	if err != nil || len(bib.Entries) != 1 || bib.Entries[0].ID != "a" {
-		t.Fatalf("Bibliography after clearing uncited and removing c = (%+v, %v)", bib.Entries, err)
+	if err != nil || len(bib.Entries) != 1 || bib.Entries[0].ID != "a" || bib.Entries[0].Rendered.Plain() != "Book A." {
+		t.Fatalf("Bibliography after clearing uncited and removing c = (%+v, %v), want [a: Book A.]", bib.Entries, err)
 	}
 }
 
@@ -268,11 +272,11 @@ func TestDocumentUpsertDeletePreviewAndErrors(t *testing.T) {
 
 	// PreviewCluster: existing replacement, explicit index insert, and error cases without mutating state.
 	prevExisting, err := p.PreviewCluster(-1, citeproc.Cluster{ID: "c1", Items: []citeproc.CiteItem{{ID: "c"}}})
-	if err != nil || prevExisting.Rendered.Plain() != "(Gamma)" {
+	if err != nil || prevExisting.Rendered.Plain() != "(Gamma)" || len(prevExisting.Items) != 1 || prevExisting.Items[0].Rendered.Plain() != "(Gamma)" {
 		t.Fatalf("PreviewCluster(existing) = (%+v, %v)", prevExisting, err)
 	}
 	prevAt0, err := p.PreviewCluster(0, citeproc.Cluster{ID: "c3", Items: []citeproc.CiteItem{{ID: "c"}}})
-	if err != nil || prevAt0.Rendered.Plain() != "(Gamma)" {
+	if err != nil || prevAt0.Rendered.Plain() != "(Gamma)" || len(prevAt0.Items) != 1 || prevAt0.Items[0].Rendered.Plain() != "(Gamma)" {
 		t.Fatalf("PreviewCluster(new at 0) = (%+v, %v)", prevAt0, err)
 	}
 	// Verify processor clusters were NOT mutated by PreviewCluster.
@@ -315,25 +319,31 @@ func TestSessionHelpersAndErrorPaths(t *testing.T) {
 
 	// InsertCluster with empty ID auto-allocates CLUSTER-1.
 	u1, err := sess.InsertCluster(0, citeproc.Cluster{Items: []citeproc.CiteItem{{ID: "a"}}})
-	if err != nil || len(u1.Clusters) != 1 || u1.Clusters[0].ID != "CLUSTER-1" {
+	if err != nil || len(u1.Clusters) != 1 || u1.Clusters[0].ID != "CLUSTER-1" || u1.Clusters[0].Rendered.Plain() != "(Alpha)" ||
+		len(u1.ChangedIDs) != 1 || u1.ChangedIDs[0] != "CLUSTER-1" {
 		t.Fatalf("auto-ID InsertCluster = (%+v, %v)", u1, err)
 	}
 
 	// Clusters() returns defensive copy.
 	snap := sess.Clusters()
+	if len(snap) != 1 || snap[0].ID != "CLUSTER-1" {
+		t.Fatalf("Clusters() = %+v", snap)
+	}
 	snap[0].Items[0].ID = "mutated"
 	if sess.Clusters()[0].Items[0].ID != "a" {
 		t.Errorf("Session.Clusters() did not return a defensive copy")
 	}
 
 	bib, err := sess.Bibliography()
-	if err != nil || len(bib.Entries) != 2 {
-		t.Fatalf("Session.Bibliography() = (%d entries, %v), want 2", len(bib.Entries), err)
+	if err != nil || len(bib.Entries) != 2 ||
+		bib.Entries[0].ID != "a" || bib.Entries[0].Rendered.Plain() != "Alpha." ||
+		bib.Entries[1].ID != "b" || bib.Entries[1].Rendered.Plain() != "Beta." {
+		t.Fatalf("Session.Bibliography() = (%+v, %v), want [a: Alpha., b: Beta.]", bib.Entries, err)
 	}
 	sess.RemoveItems("b")
 	bib, err = sess.Bibliography()
-	if err != nil || len(bib.Entries) != 1 {
-		t.Fatalf("Session.Bibliography() after RemoveItems = (%d entries, %v), want 1", len(bib.Entries), err)
+	if err != nil || len(bib.Entries) != 1 || bib.Entries[0].ID != "a" || bib.Entries[0].Rendered.Plain() != "Alpha." {
+		t.Fatalf("Session.Bibliography() after RemoveItems = (%+v, %v), want [a: Alpha.]", bib.Entries, err)
 	}
 
 	// ApplyCitationsStep with HasNote and unknown placement ID.
@@ -345,7 +355,9 @@ func TestSessionHelpersAndErrorPaths(t *testing.T) {
 			{ID: "c2", NoteIndex: 2, HasNote: true},
 		},
 	)
-	if err != nil || len(uStep.Clusters) != 2 || sess.Clusters()[1].NoteIndex != 2 {
+	if err != nil || len(uStep.Clusters) != 2 || sess.Clusters()[1].NoteIndex != 2 ||
+		uStep.Clusters[0].Rendered.Plain() != "(Alpha)" || uStep.Clusters[1].Rendered.Plain() != "(Alpha)" ||
+		len(uStep.ChangedIDs) != 1 || uStep.ChangedIDs[0] != "c2" {
 		t.Fatalf("ApplyCitationsStep = (%+v, %v)", uStep, err)
 	}
 
