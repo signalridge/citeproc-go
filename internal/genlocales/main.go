@@ -22,15 +22,15 @@ import (
 )
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintf(os.Stderr, "genlocales: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string, stdout io.Writer) error {
+func run(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("genlocales", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
+	fs.SetOutput(stderr)
 	dir := fs.String("dir", ".", "directory containing locales-*.xml files")
 	outName := fs.String("out", "locales.tar.gz", "output archive filename inside -dir")
 	check := fs.Bool("check", false, "verify existing archive matches generated tar contents without modifying it")

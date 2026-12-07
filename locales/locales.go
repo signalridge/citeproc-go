@@ -128,9 +128,11 @@ func All() ([]*csl.Locale, error) {
 		}
 
 		cacheMu.Lock()
-		for _, loc := range list {
+		for i, loc := range list {
 			if loc.Lang != "" {
-				if _, exists := cache[loc.Lang]; !exists {
+				if existing, exists := cache[loc.Lang]; exists {
+					list[i] = existing
+				} else {
 					cache[loc.Lang] = loc
 				}
 			}

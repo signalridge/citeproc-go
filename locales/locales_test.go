@@ -85,7 +85,7 @@ func TestAllCachesAllLocales(t *testing.T) {
 		byLang[loc.Lang] = loc
 	}
 
-	// Verify All() includes every tag from List() and Load() returns matching locale data.
+	// Verify All() includes every tag from List() and shares the Load() cache pointer.
 	tags, err := locales.List()
 	if err != nil {
 		t.Fatalf("List(): %v", err)
@@ -101,9 +101,8 @@ func TestAllCachesAllLocales(t *testing.T) {
 			t.Errorf("Load(%q) after All() failed: %v", tag, err)
 			continue
 		}
-		if fromLoad.Lang != fromAll.Lang || len(fromLoad.Terms) != len(fromAll.Terms) {
-			t.Errorf("Load(%q) = (lang=%q terms=%d), want (lang=%q terms=%d)",
-				tag, fromLoad.Lang, len(fromLoad.Terms), fromAll.Lang, len(fromAll.Terms))
+		if fromLoad != fromAll {
+			t.Errorf("Load(%q) returned pointer %p, want %p from All()", tag, fromLoad, fromAll)
 		}
 	}
 }

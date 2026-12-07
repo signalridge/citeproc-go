@@ -93,8 +93,8 @@ func TestRunGenerateAndCheckModes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var stdout bytes.Buffer
-	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz"}, &stdout); err != nil {
+	var stdout, stderr bytes.Buffer
+	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz"}, &stdout, &stderr); err != nil {
 		t.Fatalf("run generate: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "2 locales:") {
@@ -107,7 +107,7 @@ func TestRunGenerateAndCheckModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	stdout.Reset()
-	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz"}, &stdout); err != nil {
+	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz"}, &stdout, &stderr); err != nil {
 		t.Fatalf("run generate #2: %v", err)
 	}
 	secondBytes, err := os.ReadFile(filepath.Join(dir, "custom.tar.gz"))
@@ -119,20 +119,26 @@ func TestRunGenerateAndCheckModes(t *testing.T) {
 	}
 
 	// Check mode with raw XML files present succeeds.
-	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz", "-check"}, &stdout); err != nil {
+	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz", "-check"}, &stdout, &stderr); err != nil {
 		t.Fatalf("run -check with XML files: %v", err)
 	}
 
 	// Remove raw XML files -> -check falls back to verifyStandaloneArchive.
 	_ = os.Remove(filepath.Join(dir, "locales-en-US.xml"))
 	_ = os.Remove(filepath.Join(dir, "locales-de-DE.xml"))
-	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz", "-check"}, &stdout); err != nil {
+	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz", "-check"}, &stdout, &stderr); err != nil {
 		t.Fatalf("run -check standalone: %v", err)
 	}
 
 	// Generating without raw XML files fails.
-	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz"}, &stdout); err == nil {
+	if err := run([]string{"-dir", dir, "-out", "custom.tar.gz"}, &stdout, &stderr); err == nil {
 		t.Error("expected error generating from dir without locales-*.xml")
+	}
+
+	// Help flag writes usage text to stderr.
+	stderr.Reset()
+	if err := run([]string{"-h"}, &stdout, &stderr); err == nil || !strings.Contains(stderr.String(), "-check") {
+		t.Errorf("run(-h) err=%v stderr=%q, want usage output", err, stderr.String())
 	}
 }
 
