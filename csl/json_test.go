@@ -229,11 +229,19 @@ func TestNoteCheaterFieldsAndFirstPage(t *testing.T) {
 		"id": "cheat",
 		"title": "Existing Title",
 		"page": "123–145",
-		"note": "{:original-date: 1995}\n{:author: Smith || Alice}\n{:editor: Corporate Org}\n{:title: Should Not Override}\nDOI: 10.1000/xyz\nUnknown Line: keep me"
+		"note": "{:original-date: 1995}\n{:author: Smith || Alice}\n{:editor: Corporate Org}\n{:title: Should Not Override}\nDOI: 10.1000/xyz\nISBN: 978-0-13-110362-7\nISSN: 1234-5678\nPMCID: PMC123456\nPMID: 987654\nURL: https://example.org/doc\nUnknown Line: keep me"
 	},{
 		"id": "cheat-only",
 		"page": "99",
 		"note": "{:archive-location: Shelf B}"
+	},{
+		"id": "json-lower",
+		"doi": "10.1000/json",
+		"isbn": "978-1-23-456789-7",
+		"issn": "2049-3630",
+		"pmcid": "PMC654321",
+		"pmid": "112233",
+		"url": "https://example.org/json"
 	}]`
 	items, err := csl.ParseItems([]byte(input))
 	if err != nil {
@@ -243,8 +251,20 @@ func TestNoteCheaterFieldsAndFirstPage(t *testing.T) {
 	if got, _ := it.GetString(csl.VarTitle); got != "Existing Title" {
 		t.Errorf("title overwritten by cheater: %q", got)
 	}
-	if got, _ := it.GetString(csl.VarDOI); got != "10.1000/xyz" {
-		t.Errorf("DOI = %q, want 10.1000/xyz", got)
+	for _, tc := range []struct {
+		v    csl.Variable
+		want string
+	}{
+		{csl.VarDOI, "10.1000/xyz"},
+		{csl.VarISBN, "978-0-13-110362-7"},
+		{csl.VarISSN, "1234-5678"},
+		{csl.VarPMCID, "PMC123456"},
+		{csl.VarPMID, "987654"},
+		{csl.VarURL, "https://example.org/doc"},
+	} {
+		if got, ok := it.GetString(tc.v); !ok || got != tc.want {
+			t.Errorf("note cheater GetString(%q) = (%q, %v), want (%q, true)", tc.v, got, ok, tc.want)
+		}
 	}
 	if got, _ := it.GetString(csl.VarNote); got != "Unknown Line: keep me" {
 		t.Errorf("remaining note = %q, want 'Unknown Line: keep me'", got)
@@ -272,6 +292,24 @@ func TestNoteCheaterFieldsAndFirstPage(t *testing.T) {
 	if got, _ := it2.GetString(csl.VarPageFirst); got != "99" {
 		t.Errorf("single page-first = %q, want 99", got)
 	}
+
+	// Top-level lowercase CSL-JSON keys map to canonical uppercase variables.
+	it3 := items[2]
+	for _, tc := range []struct {
+		v    csl.Variable
+		want string
+	}{
+		{csl.VarDOI, "10.1000/json"},
+		{csl.VarISBN, "978-1-23-456789-7"},
+		{csl.VarISSN, "2049-3630"},
+		{csl.VarPMCID, "PMC654321"},
+		{csl.VarPMID, "112233"},
+		{csl.VarURL, "https://example.org/json"},
+	} {
+		if got, ok := it3.GetString(tc.v); !ok || got != tc.want {
+			t.Errorf("top-level GetString(%q) = (%q, %v), want (%q, true)", tc.v, got, ok, tc.want)
+		}
+	}
 }
 
 func FuzzParseItemsCSL(f *testing.F) {
@@ -290,4 +328,64 @@ func FuzzParseItemsCSL(f *testing.F) {
 			_, _ = it.GetNames(csl.VarAuthor)
 		}
 	})
+}
+
+func TestCanonicalJSONKeyPrecedenceOverAlias(t *testing.T) {
+	cases := []struct {
+		name      string
+		payload   string
+		variable  csl.Variable
+		wantValue string
+	}{
+		{
+			name:      "DOI over doi",
+			payload:   `{"id":"1","DOI":"10.1000/canonical","doi":"10.1000/alias"}`,
+			variable:  csl.VarDOI,
+			wantValue: "10.1000/canonical",
+		},
+		{
+			name:      "title-short over shortTitle",
+			payload:   `{"id":"1","title-short":"Canonical Short","shortTitle":"Alias Short"}`,
+			variable:  csl.VarTitleShort,
+			wantValue: "Canonical Short",
+		},
+		{
+			name:      "container-title-short over journalAbbreviation",
+			payload:   `{"id":"1","container-title-short":"J. Canon.","journalAbbreviation":"J. Alias."}`,
+			variable:  csl.VarContainerTitleShort,
+			wantValue: "J. Canon.",
+		},
+		{
+			name:      "archive_location over archive-location",
+			payload:   `{"id":"1","archive_location":"Canon Loc","archive-location":"Alias Loc"}`,
+			variable:  csl.VarArchiveLocation,
+			wantValue: "Canon Loc",
+		},
+		{
+			name:      "archive_collection over archive-collection",
+			payload:   `{"id":"1","archive_collection":"Canon Coll","archive-collection":"Alias Coll"}`,
+			variable:  csl.VarArchiveCollection,
+			wantValue: "Canon Coll",
+		},
+		{
+			name:      "archive-place over archive_place",
+			payload:   `{"id":"1","archive-place":"Canon Place","archive_place":"Alias Place"}`,
+			variable:  csl.VarArchivePlace,
+			wantValue: "Canon Place",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for i := 0; i < 64; i++ {
+				items, err := csl.ParseItems([]byte(tc.payload))
+				if err != nil {
+					t.Fatalf("ParseItems iter %d: %v", i, err)
+				}
+				if got, ok := items[0].GetString(tc.variable); !ok || got != tc.wantValue {
+					t.Fatalf("iter %d: GetString(%q) = (%q, %v), want (%q, true)", i, tc.variable, got, ok, tc.wantValue)
+				}
+			}
+		})
+	}
 }

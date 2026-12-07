@@ -112,6 +112,7 @@ func (it *Item) UnmarshalJSON(data []byte) error {
 	it.Strings = make(map[Variable]string)
 	it.Names = make(map[Variable][]Name)
 	it.Dates = make(map[Variable]*DateValue)
+	var canonicalSet map[Variable]bool
 
 	for k, v := range raw {
 		if len(v) == 0 || string(v) == "null" {
@@ -126,33 +127,62 @@ func (it *Item) UnmarshalJSON(data []byte) error {
 			continue
 		}
 		vk := normalizeJSONKey(k)
+		isCanonical := k == string(vk)
 		if vk.IsName() {
 			var names []Name
 			if err := json.Unmarshal(v, &names); err == nil {
-				it.Names[vk] = names
+				if isCanonical || !canonicalSet[vk] {
+					it.Names[vk] = names
+					if isCanonical {
+						if canonicalSet == nil {
+							canonicalSet = make(map[Variable]bool)
+						}
+						canonicalSet[vk] = true
+					}
+				}
 				continue
 			}
 		}
 		if vk.IsDate() {
 			var dv DateValue
 			if err := json.Unmarshal(v, &dv); err == nil {
-				if !dv.IsEmpty() {
+				if !dv.IsEmpty() && (isCanonical || !canonicalSet[vk]) {
 					it.Dates[vk] = &dv
+					if isCanonical {
+						if canonicalSet == nil {
+							canonicalSet = make(map[Variable]bool)
+						}
+						canonicalSet[vk] = true
+					}
 				}
 				continue
 			}
 		}
 		// Try string/number first, fall back to date/names if unknown key
 		if s, ok := tryDecodeFlexString(v); ok {
-			if s != "" {
+			if s != "" && (isCanonical || !canonicalSet[vk]) {
 				it.Strings[vk] = s
+				if isCanonical {
+					if canonicalSet == nil {
+						canonicalSet = make(map[Variable]bool)
+					}
+					canonicalSet[vk] = true
+				}
 			}
 			continue
 		}
 		// Could be a date object under a non-standard key
 		var dv DateValue
 		if err := json.Unmarshal(v, &dv); err == nil && (len(dv.DateParts) > 0 || dv.Raw != "" || dv.Literal != "" || dv.EDTF != "") {
-			it.Dates[vk] = &dv
+			if isCanonical || !canonicalSet[vk] {
+				it.Dates[vk] = &dv
+				if isCanonical {
+					if canonicalSet == nil {
+						canonicalSet = make(map[Variable]bool)
+					}
+					canonicalSet[vk] = true
+				}
+			}
 		}
 	}
 
