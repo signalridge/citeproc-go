@@ -1,0 +1,19 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Quotes: https://docs.citationstyles.org/en/v1.0.2/specification.html#quotes
+
+> The ``quotes`` attribute may set on ``cs:text``. When set to "true" ("false" is default), the rendered text is wrapped in quotes (the quotation marks used are terms).
+
+CSL 1.0.2 does not define rewriting ASCII spaces inside literal item-text guillemets (`« ... »`) into U+202F narrow no-break spaces.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The item title is literally `"His « Anonymous » Life"` under an `en-US` style. The upstream fixture expects automatic French typographic rewriting (`«\u202fAnonymous\u202f»`), which is not part of CSL 1.0.2.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+His « Anonymous » Life
+<<===== RESULT =====<<

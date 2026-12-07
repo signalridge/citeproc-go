@@ -1,0 +1,19 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Cite Grouping: https://docs.citationstyles.org/en/v1.0.2/specification.html#cite-grouping
+
+> Grouped cites maintain their relative order, and are moved to the original location of the first cite of the group.
+
+> Cite grouping can be activated by setting the ``cite-group-delimiter`` attribute or the ``collapse`` attributes on ``cs:citation`` (see also `Cite Collapsing`_).
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+https://github.com/citation-style-language/test-suite/issues/39
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture expects non-adjacent cites by the same author not to be regrouped when `<citation><sort>` is absent. CSL 1.0.2 specifies cite grouping whenever `collapse` or `cite-group-delimiter` is active, independent of `<citation><sort>`.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+(Aalto 2015a–e; Bartleby 2010)
+<<===== RESULT =====<<

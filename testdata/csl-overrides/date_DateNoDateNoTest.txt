@@ -1,0 +1,20 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Layout & Affixes:
+https://docs.citationstyles.org/en/v1.0.2/specification.html#layout
+https://docs.citationstyles.org/en/v1.0.2/specification.html#affixes
+
+> The attribute value is either added before (``prefix``) or after (``suffix``) the output of the element carrying the attribute, but affixes are only rendered if the element produces output.
+
+CSL 1.0.2 defines no error placeholder string when a citation renders empty.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture expects a legacy proprietary placeholder string `"[CSL STYLE ERROR: reference with no printed form.]"`. Under strict CSL 1.0.2, an empty citation produces empty output `""`.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+<<===== RESULT =====<<

@@ -1,0 +1,29 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Display & Affixes:
+https://docs.citationstyles.org/en/v1.0.2/specification.html#display
+https://docs.citationstyles.org/en/v1.0.2/specification.html#affixes
+
+> The ``display`` attribute (similar the "display" property in CSS) may be used to structure individual bibliographic entries into one or more text blocks.
+
+> The attribute value is either added before (``prefix``) or after (``suffix``) the output of the element carrying the attribute, but affixes are only rendered if the element produces output.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture encodes two legacy HTML serializer quirks: (1) extra blank lines before and after `<div class="csl-block">`, and (2) hoisting the leading space of `<text macro="date-bibliography" prefix=" "/>` outside `<div class="csl-left-margin">` onto `<div class="csl-entry"> ` after an empty `subsequent-author-substitute`.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">
+    <div class="csl-block">Aalto, Alan</div>
+    <div class="csl-left-margin"> N.d.</div><div class="csl-right-inline">“‘PIAAC-Longitudinal (PIAAC-L) 2015.’”</div>
+  </div>
+  <div class="csl-entry">
+    <div class="csl-left-margin"> N.d.</div><div class="csl-right-inline">“PIAAC-Longitudinal (PIAAC-Lx) 2015.”</div>
+  </div>
+</div>
+<<===== RESULT =====<<

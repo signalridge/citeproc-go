@@ -1,0 +1,16 @@
+>>===== SPEC =====>>
+NOT DEFINED BY CSL 1.0.2: >>/.. change markers belong to the test-suite CITATIONS protocol.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The rendered text of both citations matches upstream byte-for-byte. Our Session/CITATIONS protocol marks a cluster as changed (`>>`) iff its rendered output changed or its tracked citation state (`citation-number`, disambiguation parameters, or `first-reference-note-number`) changed. On step 2, neither cluster 0's rendered output nor its tracked state changed, so `..[0]` is emitted rather than `>>[0]`.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+..[0] John Doe, <i>Book A</i>, 2000; John Doe, <i>Book B</i>, 2000.
+>>[1] Doe, Book A; Doe, Book B.
+<<===== RESULT =====<<

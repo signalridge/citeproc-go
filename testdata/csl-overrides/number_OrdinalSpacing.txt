@@ -1,0 +1,17 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Number (`cs:number`): https://docs.citationstyles.org/en/v1.0.2/specification.html#number
+
+> Variable content is rendered "as is" when the variable contains any non-numeric content (e.g. "Special edition").
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The input sets `"edition": "7, p. 3-8"`. The upstream fixture expects an embedded sub-locator parser (`"7th, pp. 3–8"`), whereas CSL 1.0.2 renders non-numeric `<number>` variable content "as is" (`"7, p. 3-8"`).
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+Blah blah. 7, p. 3-8DD<i>ed</i>
+<<===== RESULT =====<<

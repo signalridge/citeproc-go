@@ -1,0 +1,20 @@
+Package locales Licensing Notice
+================================
+
+- The Go source files in this directory (`locales.go`, `locales_test.go`) are
+  dual-licensed under the MIT License or the Apache License, Version 2.0
+  (`MIT OR Apache-2.0`), matching the root repository (`../LICENSE-MIT`,
+  `../LICENSE-APACHE`).
+
+- The embedded CSL 1.0.2 locale archive (`locales.tar.gz`, containing 63
+  `locales-*.xml` files) redistributed in this directory originates from the
+  Citation Style Language Locales project:
+  https://github.com/citation-style-language/locales
+
+  These locale data files are licensed under the Creative Commons
+  Attribution-ShareAlike 3.0 Unported License (CC-BY-SA-3.0):
+  https://creativecommons.org/licenses/by-sa/3.0/
+
+  Each locale XML file preserves its upstream `<rights>` header and translator
+  attribution; see `../THIRD_PARTY_LICENSES` for the full list of translator
+  credits.

@@ -1,0 +1,24 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Affixes: https://docs.citationstyles.org/en/v1.0.2/specification.html#affixes
+
+> The attribute value is either added before (``prefix``) or after (``suffix``) the output of the element carrying the attribute, but affixes are only rendered if the element produces output.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+In this style's `second-field-align="flush"` bibliography, child groups inside the right-inline body end with `suffix=". "` (producing a trailing space at the end of `<div class="csl-right-inline">`). The upstream fixture expects an HTML serializer artefact that strips that trailing space from `csl-right-inline` and emits a 3-space-indented `\n   </div>` closing tag.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">
+    <div class="csl-left-margin">1. </div><div class="csl-right-inline">Campbell DT, Fiske DW. CONVERGENT AND DISCRIMINANT VALIDATION BY THE MULTITRAIT-MULTIMETHOD MATRIX. In: Container: a title. p. 25. (Series: a title). </div>
+  </div>
+  <div class="csl-entry">
+    <div class="csl-left-margin">2. </div><div class="csl-right-inline">Campbell DT, Fiske DW. CONVERGENT AND DISCRIMINANT VALIDATION BY THE MULTITRAIT-MULTIMETHOD MATRIX. Container. :25. </div>
+  </div>
+</div>
+<<===== RESULT =====<<

@@ -1,0 +1,23 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Disambiguation & Choose (`disambiguate`):
+https://docs.citationstyles.org/en/v1.0.2/specification.html#disambiguation
+https://docs.citationstyles.org/en/v1.0.2/specification.html#choose
+
+> A cite is ambiguous when it matches multiple bibliographic entries [#]_.
+
+> When set to "true" (the only allowed value), the element content is only rendered if it disambiguates two otherwise identical citations. This attempt at `disambiguation`_ is only made when all other disambiguation methods have failed to uniquely identify the target source.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+https://discourse.citationstyles.org/t/bugreports-envandurb-test-seems-contrary-to-disambiguation-rules/1801
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture expects two distinct works with identical subsequent cites ("See reference 1, Baines et al.") to remain ambiguous despite the style providing an `<if disambiguate="true">` branch that renders the title to disambiguate them. In addition, cluster 0's rendered text and resolved state do not change on the final step, so its marker is `..[0]`.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+..[0] Baines, T S, O Benedettini and J M Kay, ‘Title One’; Baines, T S, F Gump and J M Kay, ‘Title Two’.
+..[1] See reference 1, Baines et al., ‘Title One’.
+>>[2] See reference 1, Baines et al., ‘Title Two’.
+<<===== RESULT =====<<

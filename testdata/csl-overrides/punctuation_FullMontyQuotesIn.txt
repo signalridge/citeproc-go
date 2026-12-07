@@ -1,0 +1,63 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Locale Options (`punctuation-in-quote`): https://docs.citationstyles.org/en/v1.0.2/specification.html#locale-options
+
+> For ``cs:text`` elements rendered with the ``quotes`` attribute set to "true" (see `Formatting`_), and for which the output is followed by a comma or period, ``punctuation-in-quote`` specifies whether this punctuation is placed outside (value "false", default) or inside (value "true") the closing quotation mark.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture expects a 6x6 punctuation matrix that also moves exclamation marks (`!`) and question marks (`?`) inside closing quotation marks. Under CSL 1.0.2, `punctuation-in-quote="true"` moves only periods (`.`) and commas (`,`) inside closing quotation marks while leaving `!` and `?` outside.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+ENDING IN COLON
+“colon”: colon
+“period.”: colon
+“semicolon”; colon
+“exclamation”! colon
+“question”? colon
+“comma,”: colon
+
+ENDING IN PERIOD
+“colon”: period
+“period.” period
+“semicolon”; period
+“exclamation”! period
+“question”? period
+“comma,.” period
+
+ENDING IN SEMICOLON
+“colon”:; semicolon
+“period.”; semicolon
+“semicolon”; semicolon
+“exclamation”!; semicolon
+“question”?; semicolon
+“comma,”; semicolon
+
+ENDING IN EXCLAMATION
+“colon”! exclamation
+“period.”! exclamation
+“semicolon”! exclamation
+“exclamation”! exclamation
+“question”?! exclamation
+“comma,”! exclamation
+
+ENDING IN QUESTION
+“colon”? question
+“period.”? question
+“semicolon”? question
+“exclamation”!? question
+“question”? question
+“comma,”? question
+
+ENDING IN COMMA
+“colon”:, comma
+“period.,” comma
+“semicolon”;, comma
+“exclamation”!, comma
+“question”?, comma
+“comma,” comma
+<<===== RESULT =====<<

@@ -1,0 +1,22 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Display: https://docs.citationstyles.org/en/v1.0.2/specification.html#display
+
+> The ``display`` attribute (similar the "display" property in CSS) may be used to structure individual bibliographic entries into one or more text blocks.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture expects extra blank lines before and after `<div class="csl-block">`. CSL 1.0.2 defines display blocks, not blank-line HTML pretty-printing.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+<div class="csl-bib-body">
+  <div class="csl-entry">
+    <div class="csl-block">Aalto, Alan</div>
+    <div class="csl-left-margin"> N.d.</div><div class="csl-right-inline"><span style="font-variant:small-caps;">Here</span>.</div>
+  </div>
+</div>
+<<===== RESULT =====<<

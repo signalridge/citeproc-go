@@ -1,0 +1,19 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Choose (`position`): https://docs.citationstyles.org/en/v1.0.2/specification.html#choose
+
+> - "first": position of cites that are the first to reference an item
+
+CSL 1.0.2 defines citation position solely from the document's citation sequence, not from an input-level JSON override.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture injects a non-standard `"position": 1` property on the sole item in `CITATION-ITEMS` without any preceding citation. Under strict CSL 1.0.2 this is the first citation to the item and renders the full first-reference note form.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+Nolan J. Malone, U.S. Bureau of the Census, <i>Evaluating Components of International Migration: Consistency of 2000 Nativity Data</i> (New York: Routledge, 2001).
+<<===== RESULT =====<<

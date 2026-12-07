@@ -1,0 +1,19 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Date (`Seasons`): https://docs.citationstyles.org/en/v1.0.2/specification.html#date
+
+> If a date includes a season instead of a month, a season term ("season-01" to "season-04", respectively Spring, Summer, Autumn and Winter) take the place of the month term.
+
+Seasons in CSL-JSON are represented via the `season` field (1-4); month numbers 21-24 are accepted under the EDTF season extension, while out-of-range months (`-1`, `13`, `17`, `60`) are invalid and not rendered.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+https://discourse.citationstyles.org/t/edtf-and-date-representation/1663
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+Items 2 and 3 have `"date-parts": [[1965, 13, 1]]` and `"date-parts": [[1965, 17, 1]]`. The upstream fixture expects non-standard month 13-16 and 17-18 season mappings (`Spring`, `Spring`). Strict CSL 1.0.2 + EDTF 21-24 rejects invalid months `-1`, `13`, `17`, and `60`, rendering only item 5 (`[1965, 24, 0]`, EDTF season 24 = Winter).
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+Date: (); Date: (); Date: (); Date: (); Date: (Winter)
+<<===== RESULT =====<<

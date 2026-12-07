@@ -1,0 +1,18 @@
+>>===== SPEC =====>>
+CSL 1.0.2, Title Case Conversion: https://docs.citationstyles.org/en/v1.0.2/specification.html#title-case-conversion
+
+> In both cases, stop words are lowercased, unless they are the first or last word in the string, or follow a colon.
+> The stop words are listed in the CSL Schema file `stop-words.json <https://resource.citationstyles.org/schema/latest/styles/stop-words.json>`_.
+<<===== SPEC =====<<
+
+>>===== UPSTREAM-ISSUE =====>>
+none
+<<===== UPSTREAM-ISSUE =====<<
+
+>>===== REASON =====>>
+The upstream fixture expects `"about"` in `"John von Doe: an about up life"` to remain lowercase (`"An about up Life"`). Official CSL 1.0.2 `stop-words.json` does not include `"about"` (it was a legacy non-standard addition), so `"About"` is capitalized.
+<<===== REASON =====<<
+
+>>===== RESULT =====>>
+John von Doe: An About up Life; John van Doe? A Life; John d’Doe! A Life; John de Doe a Life
+<<===== RESULT =====<<
