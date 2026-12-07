@@ -251,6 +251,18 @@ func normalizeJSONKey(k string) Variable {
 		return VarArchiveCollection
 	case "archive_place":
 		return VarArchivePlace
+	case "doi":
+		return VarDOI
+	case "isbn":
+		return VarISBN
+	case "issn":
+		return VarISSN
+	case "pmcid":
+		return VarPMCID
+	case "pmid":
+		return VarPMID
+	case "url":
+		return VarURL
 	}
 	return Variable(k)
 }
