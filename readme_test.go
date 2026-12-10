@@ -66,6 +66,7 @@ func TestREADMELinksAndGoBlocks(t *testing.T) {
 		"README.ja.md",
 		"docs/structure.md",
 		"docs/perf.md",
+		"docs/conformance.md",
 	}
 
 	for _, docPath := range docs {
@@ -256,21 +257,26 @@ func TestREADMEDocumentsAllCSLOverrides(t *testing.T) {
 		t.Fatal("expected at least one file in testdata/csl-overrides")
 	}
 
-	readmes := []string{"README.md", "README.zh.md", "README.ja.md"}
-	for _, readme := range readmes {
+	for _, readme := range []string{"README.md", "README.zh.md", "README.ja.md"} {
 		raw, err := os.ReadFile(readme)
 		if err != nil {
 			t.Fatalf("read %s: %v", readme, err)
 		}
-		text := string(raw)
-		if strings.Contains(text, "845 / 845") {
+		if strings.Contains(string(raw), "845 / 845") {
 			t.Errorf("%s: overstated headline '845 / 845' should report upstream pass count + documented overrides separately", readme)
 		}
-		for _, ov := range overrides {
-			base := filepath.Base(ov)
-			if !strings.Contains(text, base) {
-				t.Errorf("%s: missing documented deviation entry for %s", readme, base)
-			}
+	}
+
+	// The per-fixture deviation table lives in docs/conformance.md.
+	raw, err := os.ReadFile(filepath.Join("docs", "conformance.md"))
+	if err != nil {
+		t.Fatalf("read docs/conformance.md: %v", err)
+	}
+	text := string(raw)
+	for _, ov := range overrides {
+		base := filepath.Base(ov)
+		if !strings.Contains(text, base) {
+			t.Errorf("docs/conformance.md: missing documented deviation entry for %s", base)
 		}
 	}
 }
